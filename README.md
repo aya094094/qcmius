@@ -22,3 +22,26 @@ Variables à saisir dans Render (jamais dans le dépôt) :
 docker build -t qcmius .
 docker run -p 7860:7860 -e APP_PASSWORD=motdepasse qcmius
 ```
+
+## Déployer sur PythonAnywhere (gratuit, sans carte)
+
+Dans une console Bash PythonAnywhere :
+
+```bash
+git clone https://github.com/aya094094/qcmius.git
+pip install --user -r qcmius/requirements-pythonanywhere.txt
+```
+
+Créer `qcmius/.env` (onglet *Files*) avec deux lignes `GEMINI_API_KEY=…` et
+`APP_PASSWORD=…`, puis dans l'onglet *Web* : *Add a new web app* → *Manual
+configuration* → Python 3.12 ; dans le fichier WSGI, remplacer le contenu par
+
+```python
+import sys
+sys.path.insert(0, "/home/<utilisateur>/qcmius")
+from wsgi import application
+```
+
+et cliquer sur *Reload*. L'OCR des PDF scannés est désactivé (pas de place pour
+rapidocr dans les 512 Mo gratuits). Le site gratuit expire au bout d'un mois :
+cliquer sur *Run until 1 month from today* dans l'onglet *Web* pour le prolonger.

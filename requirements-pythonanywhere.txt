@@ -1,0 +1,4 @@
+# Paquets à installer sur PythonAnywhere (numpy, pandas, scikit-learn et flask y sont déjà)
+google-genai
+pypdf
+pymupdf

@@ -73,6 +73,15 @@ def reason_labels(reason: str | float | None) -> list[str]:
     return [REASON_LABELS.get(code, code.replace("_", " ")) for code in reason.split(";") if code]
 
 
+def _ocr_available() -> bool:
+    """L'OCR (rapidocr) est facultatif : absent sur un petit hébergement gratuit."""
+    try:
+        import rapidocr_onnxruntime  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 @dataclass
 class Paths:
     root: Path
@@ -175,7 +184,7 @@ class QcmService:
         with open(target, "wb") as handle:
             shutil.copyfileobj(stream, handle)
         try:
-            pages = extract_pdf_pages(target, use_ocr=True)
+            pages = extract_pdf_pages(target, use_ocr=_ocr_available())
         except Exception as error:  # PDF illisible
             target.unlink(missing_ok=True)
             raise ValueError(f"PDF illisible : {error}") from error

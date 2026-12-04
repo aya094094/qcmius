@@ -11,13 +11,15 @@ import hmac
 import os
 from pathlib import Path
 
-from dotenv import dotenv_values
+from dotenv import dotenv_values, load_dotenv
 from flask import Flask, Response, abort, jsonify, redirect, render_template, request, url_for
 
 from web.services import PROJECT_ROOT, QcmService, pretty_title, subject_for
 
 
 def create_app(root: Path = PROJECT_ROOT, instance: Path | None = None, gemini_validator=None) -> Flask:
+    # Secrets lus dans .env sur un hébergement sans variables d'environnement (PythonAnywhere).
+    load_dotenv(Path(root) / ".env")
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
     service = QcmService(root, instance)
