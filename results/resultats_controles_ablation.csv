@@ -1,0 +1,7 @@
+﻿validateur,challenge_type,nombre,acceptes,taux_rejet
+QA Gemini (gemini-3.5-flash),doublon_de_la_reponse,12,0,1.0
+QA Gemini (gemini-3.5-flash),question_hors_support,12,0,1.0
+QA Gemini (gemini-3.5-flash),reponse_retiree,11,0,1.0
+QA local,doublon_de_la_reponse,12,0,1.0
+QA local,question_hors_support,12,0,1.0
+QA local,reponse_retiree,11,0,1.0

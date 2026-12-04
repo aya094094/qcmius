@@ -1,0 +1,5 @@
+﻿configuration,nombre,taux_rejet
+Baseline — sans filtre QA,120,0.0
+QA extractif local,120,0.0
+QA Gemini (gemini-3.5-flash),82,0.31666666666666665
+QA local + Gemini,82,0.31666666666666665

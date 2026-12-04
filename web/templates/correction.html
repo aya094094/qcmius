@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, cloze %}
+{% block title %}Correction — {{ qcm.titre }}{% endblock %}
+{% block content %}
+{% set wrong = t.details|rejectattr("correct")|list %}
+{% set unanswered = t.details|selectattr("reponse_donnee", "none")|list %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Correction <span class="accent swoosh">détaillée</span></h1>
+    <p class="lead">{{ qcm.titre }} — entraînement du {{ t.date[:10] }} à {{ t.date[11:16] }}. Chaque explication est la phrase du cours dont la question est tirée.</p>
+  </div>
+  <div class="row" style="justify-content:flex-end">
+    {% if wrong %}<a class="btn ghost" href="{{ url_for('entrainement', set_id=qcm.id, questions=wrong|map(attribute='id')|join(','), n=wrong|length) }}">{{ icon("rotate") }} Refaire les erreurs</a>{% endif %}
+    <a class="btn primary" href="{{ url_for('entrainement', set_id=qcm.id, n=t.total) }}">{{ icon("target") }} Nouvel entraînement</a>
+  </div>
+</section>
+
+<section class="grid k4">
+  <div class="card kpi">{{ badge("target") }}<div><div class="label">Score</div><div class="value">{{ t.score }} <small>/ {{ t.total }}</small></div><div class="hint">{{ (100 * t.score / t.total)|round|int }} % de bonnes réponses</div></div></div>
+  <div class="card kpi">{{ badge("check", "green") }}<div><div class="label">Bonnes réponses</div><div class="value">{{ t.score }}</div></div></div>
+  <div class="card kpi">{{ badge("x", "red") }}<div><div class="label">Erreurs</div><div class="value">{{ wrong|length - unanswered|length }}</div><div class="hint">{{ unanswered|length }} sans réponse</div></div></div>
+  <div class="card kpi">{{ badge("clock") }}<div><div class="label">Durée</div><div class="value">{{ "%d:%02d"|format(t.duree_s // 60, t.duree_s % 60) }}</div><div class="hint">{{ (t.duree_s / t.total)|round|int }} s par question</div></div></div>
+</section>
+
+<section class="grid side mt">
+  <div class="stack">
+    {% for d in t.details %}
+    <div class="card result-card {{ 'bad' if not d.correct }}">
+      <div class="row between">
+        <span class="row"><span class="num">{{ loop.index }}</span>{% if d.correct %}<span class="tag ok">{{ icon("check") }} Correct</span>{% elif d.reponse_donnee is none %}<span class="tag wait">Sans réponse</span>{% else %}<span class="tag ko">{{ icon("x") }} Incorrect</span>{% endif %}</span>
+        <span class="faint">{{ pretty_title(d.support) }} · p. {{ d.page }}</span>
+      </div>
+      <p class="question-title" style="font-size:1.1rem">{{ cloze(d.question) }}</p>
+      <div class="row">
+        {% if d.reponse_donnee is not none %}<span class="answer-chip {{ 'bad' if not d.correct }}">Votre réponse : {{ "ABCD"[d.reponse_donnee] }}. {{ d.options[d.reponse_donnee] }}</span>{% endif %}
+        {% if not d.correct %}<span class="answer-chip">Bonne réponse : {{ "ABCD"[d.bonne_reponse] }}. {{ d.options[d.bonne_reponse] }}</span>{% endif %}
+      </div>
+      <div class="explain">{{ icon("book") }}<div><b>Dans le cours</b><br><span class="muted">« {{ d.explication }} »</span></div></div>
+    </div>
+    {% endfor %}
+  </div>
+  <aside class="stack">
+    <div class="card">
+      <h2 class="section">{{ icon("chart") }} Réussite par support</h2>
+      {% for name, value in t.par_support|dictsort(by="value") %}
+      <div style="margin-top:14px"><div class="row between"><span>{{ name }}</span><b>{{ value }} %</b></div><div class="progress" style="margin-top:6px"><span style="width:{{ value }}%"></span></div></div>
+      {% endfor %}
+    </div>
+    <div class="card">
+      <h2 class="section">{{ icon("clock") }} Historique</h2>
+      {% for a in qcm.tentatives|reverse %}{% if loop.index <= 8 %}
+      <a class="row between" href="{{ url_for('correction', set_id=qcm.id, attempt_id=a.id) }}" style="padding:8px 0;border-top:1px solid var(--line)">
+        <span class="{{ 'muted' if a.id != t.id }}">{{ a.date[:10] }} {{ a.date[11:16] }}</span><b>{{ a.score }}/{{ a.total }}</b>
+      </a>
+      {% endif %}{% endfor %}
+    </div>
+  </aside>
+</section>
+{% endblock %}

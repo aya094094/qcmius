@@ -1,0 +1,5 @@
+.env
+.env.*
+web/instance/
+__pycache__/
+.DS_Store

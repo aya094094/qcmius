@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, pct %}
+{% block title %}Évaluation scientifique{% endblock %}
+{% block content %}
+{% set gr = namespace(row=none) %}
+{% for r in ev.comparaison %}{% if r.configuration.startswith("QA Gemini") %}{% set gr.row = r %}{% endif %}{% endfor %}
+{% set gemini_row = gr.row %}
+{% set final_row = ev.comparaison[-1] if ev.comparaison else none %}
+{% set ns = namespace(ctrl_total=0, ctrl_rej=0) %}
+{% for c in ev.controles %}{% if c.validateur.startswith("QA Gemini") %}{% set ns.ctrl_total = ns.ctrl_total + c.nombre %}{% set ns.ctrl_rej = ns.ctrl_rej + c.nombre - c.acceptes %}{% endif %}{% endfor %}
+
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Évaluation <span class="accent swoosh">scientifique</span></h1>
+    <p class="lead">Résultats réels du projet, lus dans results/ et data/processed/ (notebooks 02 à 04). Ils ne changent pas avec les QCM générés dans l'interface.</p>
+  </div>
+</section>
+
+<section class="grid k4">
+  <div class="card kpi">{{ badge("sparkle") }}<div><div class="label">QCM candidats</div><div class="value">{{ ev.candidats }}</div><div class="hint">générés par le notebook 02</div></div></div>
+  <div class="card kpi">{{ badge("check", "green") }}<div><div class="label">Retenus après filtrage</div><div class="value">{% if final_row %}{{ final_row.nombre }} <small>/ {{ ev.candidats }}</small>{% else %}<span class="value pending">en attente</span>{% endif %}</div><div class="hint">{% if final_row %}{{ final_row.configuration }}{% endif %}</div></div></div>
+  <div class="card kpi">{{ badge("x", "red") }}<div><div class="label">Taux de rejet Gemini</div><div class="value">{{ pct(gemini_row.taux_rejet) if gemini_row else "—" }}</div><div class="hint">QA local : {{ pct(ev.comparaison[1].taux_rejet) if ev.comparaison|length > 1 else "—" }}</div></div></div>
+  <div class="card kpi">{{ badge("shield") }}<div><div class="label">Contrôles piégés rejetés</div><div class="value">{% if ns.ctrl_total %}{{ ns.ctrl_rej }} <small>/ {{ ns.ctrl_total }}</small>{% else %}—{% endif %}</div><div class="hint">par Gemini (questions volontairement fausses)</div></div></div>
+</section>
+
+<section class="grid k2 mt">
+  <div class="card">
+    <h2 class="section">{{ icon("chart") }} QCM retenus selon le filtrage</h2>
+    {% if ev.comparaison %}
+    {% set max_n = ev.comparaison|map(attribute="nombre")|max %}
+    <div class="cols" style="margin-top:16px">
+      {% for r in ev.comparaison %}
+      <div class="col"><b>{{ r.nombre }}</b><div class="b {{ 'light' if r.taux_rejet == 0 }}" style="height:{{ (100 * r.nombre / max_n)|round(1) }}%"></div></div>
+      {% endfor %}
+    </div>
+    <div class="cols-labels">{% for r in ev.comparaison %}<span>{{ r.configuration|replace(" (", "<br>(")|safe }}<br><small>rejet {{ pct(r.taux_rejet) }}</small></span>{% endfor %}</div>
+    {% else %}<div class="empty">Fichier results/comparaison_filtrage.csv absent : exécuter le notebook 03.</div>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2 class="section">{{ icon("x") }} Motifs de rejet de Gemini</h2>
+    {% if ev.motifs %}
+    {% set colors = ["#6b3ce6", "#8a63f2", "#b9a3f8", "#d9cdfb", "#e0464c", "#f5b301", "#1f9d55"] %}
+    {% set total = ev.motifs|sum(attribute=1) %}
+    {% set g = namespace(acc=0, stops=[]) %}
+    {% for label, n in ev.motifs %}
+      {% set start = 100 * g.acc / total %}{% set g.acc = g.acc + n %}
+      {% set g.stops = g.stops + [colors[loop.index0 % colors|length] ~ " " ~ start|round(2) ~ "% " ~ (100 * g.acc / total)|round(2) ~ "%"] %}
+    {% endfor %}
+    <div class="row" style="gap:28px;margin-top:18px;flex-wrap:nowrap">
+      <div class="donut" style="background:conic-gradient({{ g.stops|join(', ') }})"><div class="hole"><div><b>{{ total }}</b><span>motifs relevés</span></div></div></div>
+      <div class="legend" style="flex:1">
+        {% for label, n in ev.motifs %}<div><i style="background:{{ colors[loop.index0 % colors|length] }}"></i>{{ label }}<span class="v">{{ n }}</span></div>{% endfor %}
+      </div>
+    </div>
+    <p class="faint" style="margin-top:14px">Une question peut cumuler plusieurs motifs.</p>
+    {% else %}<div class="empty">Pas encore de validation Gemini (notebook 03).</div>{% endif %}
+  </div>
+</section>
+
+<section class="grid k2 mt">
+  <div class="card">
+    <h2 class="section">{{ icon("book") }} QCM retenus par support</h2>
+    {% for s in ev.par_support %}
+    <div class="hbar"><span>{{ s.support }}</span>
+      <div class="track"><div class="fill" style="width:{{ (100 * (s.retenus or 0) / s.total)|round(1) }}%"></div></div>
+      <span class="val">{% if s.retenus is not none %}{{ s.retenus }}/{{ s.total }}{% else %}{{ s.total }}{% endif %}</span></div>
+    {% else %}<div class="empty">Aucun QCM candidat.</div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h2 class="section">{{ icon("layers") }} Comparaison des modèles Gemini</h2>
+    {% if ev.modeles %}
+    <div class="compare-wrap"><table class="compare" style="margin-top:14px">
+      <thead><tr><th>Modèle</th><th>Retenus</th><th>Rejet</th><th>Indice de forme</th><th>Plusieurs options</th><th>Contrôles rejetés</th></tr></thead>
+      <tbody>{% for m in ev.modeles %}<tr><td><b>{{ m.modele }}</b></td><td>{{ m.qcm_retenus }}</td><td>{{ pct(m.taux_rejet) }}</td><td>{{ m.rejets_indice_de_forme }}</td><td>{{ m.rejets_plusieurs_options }}</td><td>{{ m.controles_rejetes }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="faint" style="margin-top:12px">Même prompt strict pour les deux modèles ; gemini-3.5-flash est le validateur retenu.</p>
+    {% else %}<div class="empty">Fichier results/comparaison_modeles_gemini.csv absent.</div>{% endif %}
+  </div>
+</section>
+
+<section class="card mt">
+  <h2 class="section">{{ icon("shield") }} Contrôles d'ablation (questions piégées)</h2>
+  <p class="muted">Questions volontairement invalides : la bonne réponse en double, la bonne réponse retirée, ou une question hors du support. Un bon validateur doit toutes les rejeter.</p>
+  {% if ev.controles %}
+  {% set labels = {"doublon_de_la_reponse": "Réponse en double", "reponse_retiree": "Réponse retirée", "question_hors_support": "Hors support"} %}
+  <table class="compare">
+    <thead><tr><th>Validateur</th><th>Type de contrôle</th><th>Questions</th><th>Acceptées à tort</th><th>Taux de rejet</th></tr></thead>
+    <tbody>{% for c in ev.controles %}<tr><td>{{ c.validateur }}</td><td>{{ labels.get(c.challenge_type, c.challenge_type) }}</td><td>{{ c.nombre }}</td><td>{{ c.acceptes }}</td><td class="{{ 'best' if c.taux_rejet == 1 }}">{{ pct(c.taux_rejet, 0) }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<div class="empty">Fichier results/resultats_controles_ablation.csv absent.</div>{% endif %}
+</section>
+
+<section class="card mt">
+  <div class="row between">
+    <h2 class="section">{{ icon("users") }} Évaluation humaine à l'aveugle</h2>
+    {% if ev.humain %}<span class="tag ok">Disponible</span>{% else %}<span class="tag wait">En attente ({{ ev.grille_remplie }}/{{ ev.grille_total }} questions notées)</span>{% endif %}
+  </div>
+  {% if ev.humain %}
+  <div class="compare-wrap"><table class="compare" style="margin-top:14px">
+    <thead><tr><th>Critère</th><th>κ simple</th><th>κ quadratique</th><th>Spearman</th><th>Accord exact</th><th>Moy. retenues</th><th>Moy. rejetées</th><th>p (Mann-Whitney)</th></tr></thead>
+    <tbody>{% for h in ev.humain %}<tr><td><b>{{ h.critere }}</b></td><td>{{ "%.2f"|format(h.kappa_simple) }}</td><td>{{ "%.2f"|format(h.kappa_pondere_quadratique) }}</td><td>{{ "%.2f"|format(h.spearman) }}</td><td>{{ pct(h.accord_exact, 0) }}</td><td>{{ "%.2f"|format(h.moyenne_retenues) }}</td><td>{{ "%.2f"|format(h.moyenne_rejetees) }}</td><td>{{ "%.3f"|format(h.p_mann_whitney) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="note info mt">{{ icon("info") }}<div>
+    Les accords inter-évaluateurs (κ de Cohen) et la comparaison retenues / rejetées s'afficheront ici quand deux personnes auront rempli les fiches
+    <b>data/processed/evaluation/fiche_evaluateur_1.xlsx</b> et <b>fiche_evaluateur_2.xlsx</b> ({{ ev.grille_total }} questions : {{ ev.grille_retenus }} retenues, {{ ev.grille_total - ev.grille_retenus }} rejetées, mélangées), puis que le notebook 04 aura été relancé.
+    Aucune note n'est simulée.
+  </div></div>
+  {% endif %}
+</section>
+{% endblock %}

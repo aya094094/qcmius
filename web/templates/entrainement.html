@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, cloze %}
+{% block title %}Entraînement — {{ qcm.titre }}{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title"><span class="accent swoosh">Entraînement</span></h1>
+    <p class="lead">{{ qcm.titre }} — {{ questions|length }} question{{ "s" if questions|length > 1 }} tirée{{ "s" if questions|length > 1 }} parmi les questions retenues.</p>
+  </div>
+  <form class="row" method="get" style="justify-content:flex-end">
+    <label class="faint" for="n">Nombre de questions</label>
+    <select class="input" id="n" name="n" style="width:auto" onchange="this.form.submit()">
+      {% for k in [5, 10, 20, 30, 50] %}<option value="{{ k }}" {{ "selected" if k == request.args.get('n', 10)|int }}>{{ k }}</option>{% endfor %}
+    </select>
+  </form>
+</section>
+
+<div id="quiz" data-set="{{ qcm.id }}" data-total="{{ questions|length }}">
+  <div class="bar-row card" style="padding:16px 22px">
+    <b>Question <span id="q-index">1</span> / {{ questions|length }}</b>
+    <div class="progress"><span id="q-progress" style="width:{{ 100 / questions|length }}%"></span></div>
+    <span class="pill">{{ icon("clock") }} <span id="timer">00:00</span></span>
+  </div>
+
+  <section class="grid side mt">
+    <div>
+      {% for q in questions %}
+      <div class="card quiz-q" data-id="{{ q.id }}" {{ "hidden" if not loop.first }}>
+        <div class="row between">
+          <span class="pill">{{ icon("book") }} {{ q.matiere }}</span>
+          <button class="icon-btn bookmark" type="button" title="Marquer pour y revenir">{{ icon("flag") }}</button>
+        </div>
+        <p class="question-title">{{ cloze(q.question) }}</p>
+        {% for opt in q.options %}
+        <label class="option"><input type="radio" name="q-{{ q.id }}" value="{{ loop.index0 }}"><span class="letter">{{ "ABCD"[loop.index0] }}</span><span>{{ opt }}</span></label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <div class="row between mt">
+        <button class="btn ghost" id="prev">{{ icon("arrow-left") }} Précédente</button>
+        <div class="row">
+          <button class="btn ghost" id="skip">Passer</button>
+          <button class="btn primary" id="next">Suivante {{ icon("arrow-right") }}</button>
+          <button class="btn primary" id="finish" hidden>{{ icon("check") }} Terminer et corriger</button>
+        </div>
+      </div>
+    </div>
+    <aside class="card">
+      <h2 class="section">{{ icon("list") }} Navigation</h2>
+      <div id="q-grid" class="row" style="gap:8px;margin-top:14px">
+        {% for q in questions %}<button class="num" type="button" data-goto="{{ loop.index0 }}" style="border:1.5px solid transparent;cursor:pointer">{{ loop.index }}</button>{% endfor %}
+      </div>
+      <div class="legend" style="margin-top:18px">
+        <div><i style="background:var(--primary)"></i> Répondue</div>
+        <div><i style="background:#f5b301"></i> Marquée</div>
+        <div><i style="background:var(--primary-soft)"></i> Non répondue</div>
+      </div>
+      <button class="btn ghost block mt" id="finish-side">{{ icon("check") }} Terminer maintenant</button>
+    </aside>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script>QCM.initQuiz();</script>{% endblock %}

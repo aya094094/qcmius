@@ -1,0 +1,14 @@
+# Ne jamais envoyer la clé API dans l'image
+.env
+.env.*
+.git
+.venv
+**/__pycache__
+**/.ipynb_checkpoints
+notebooks
+tests
+web/instance
+data/processed/archive_v1
+data/processed/evaluation
+results/archive_v1
+*.docx

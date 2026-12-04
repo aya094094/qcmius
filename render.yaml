@@ -1,0 +1,15 @@
+# Déploiement Render (offre gratuite) : https://render.com/deploy?repo=<url du dépôt GitHub>
+services:
+  - type: web
+    name: qcmius
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /sante
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: GEMINI_API_KEY
+        sync: false   # saisi dans le tableau de bord Render, jamais dans le dépôt
+      - key: APP_PASSWORD
+        sync: false

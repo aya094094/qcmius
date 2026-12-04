@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>{{ qcm.titre }}{{ " — corrigé" if corrige }}</title>
+  <style>
+    body { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; color: #16143a; max-width: 820px; margin: 32px auto; padding: 0 24px; line-height: 1.45; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    .meta { color: #5d5a7c; margin-bottom: 24px; }
+    ol > li { margin-bottom: 18px; break-inside: avoid; }
+    ul { list-style: none; padding-left: 0; margin: 6px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; }
+    .ok { font-weight: 700; color: #1f9d55; }
+    .src { color: #5d5a7c; font-size: .88rem; margin-top: 4px; }
+    .bar { display: flex; gap: 12px; margin-bottom: 20px; }
+    .bar a, .bar button { padding: 8px 14px; border-radius: 10px; border: 1px solid #b9a3f8; background: #fff; color: #16143a; text-decoration: none; cursor: pointer; font: inherit; }
+    @media print { .bar { display: none; } body { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button onclick="window.print()">Imprimer / enregistrer en PDF</button>
+    {% if corrige %}<a href="?">Version sans corrigé</a>{% else %}<a href="?corrige=1">Version avec corrigé</a>{% endif %}
+  </div>
+  <h1>{{ qcm.titre }}</h1>
+  <div class="meta">{{ questions|length }} questions retenues · {{ qcm.matiere }}{{ " · corrigé" if corrige }}</div>
+  <ol>
+    {% for q in questions %}
+    <li>{{ q.question }}
+      <ul>{% for opt in q.options %}<li class="{{ 'ok' if corrige and loop.index0 == q.correct_index }}">{{ "ABCD"[loop.index0] }}. {{ opt }}</li>{% endfor %}</ul>
+      {% if corrige %}<div class="src">Source : {{ pretty_title(q.support) }}, p. {{ q.page }} — « {{ q.phrase_source }} »</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</body>
+</html>

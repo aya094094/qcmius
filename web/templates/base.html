@@ -1,0 +1,29 @@
+{% from "_macros.html" import icon %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QCMius{% endblock %} · QCMius</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b3ce6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5-10-5Z'/%3E%3Cpath d='M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-page="{{ page|default('') }}">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('accueil') }}">{{ icon("logo", "logo") }} QCMius</a>
+    {% set nav = [("accueil", "Accueil"), ("supports", "Supports de cours"), ("generer", "Générer un QCM"), ("mes_qcm", "Mes QCM"), ("evaluation", "Évaluation")] %}
+    {% set current = {"validation": "mes_qcm", "entrainement": "mes_qcm", "correction": "mes_qcm"}.get(page, page) %}
+    <nav class="nav" aria-label="Navigation principale">
+      {% for endpoint, label in nav %}
+      <a href="{{ url_for(endpoint) }}" class="{{ 'active' if current == endpoint }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <span class="spacer"></span>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+    <p class="footer-note">Interface de test du projet N11 — générateur de QCM « texte à trou ». Les chiffres affichés proviennent des fichiers du projet (data/ et results/).</p>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

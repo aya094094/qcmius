@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Supports de cours{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Supports de <span class="accent swoosh">cours</span></h1>
+    <p class="lead">Les PDF du projet (data/sources) et ceux que vous importez ici. Chaque page est extraite (texte du PDF, sinon OCR), puis découpée en phrases exploitables pour la génération.</p>
+  </div>
+  <div class="card dropzone" id="dropzone" tabindex="0" role="button" aria-label="Importer un PDF">
+    <input type="file" id="file-input" accept="application/pdf,.pdf" hidden>
+    <div class="badge-ic" style="margin:0 auto 10px">{{ icon("cloud") }}</div>
+    <b>Glissez un PDF ici ou cliquez pour l'importer</b>
+    <p class="faint" style="margin:6px 0 0">PDF uniquement · l'OCR des pages scannées peut prendre une minute</p>
+    <div id="upload-status" class="faint" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<div class="row between mt">
+  <div class="tabs" id="filter-tabs">
+    <button class="tab active" data-filter="all">Tous ({{ supports|length }})</button>
+    {% for m in supports|map(attribute="matiere")|unique|sort %}
+    <button class="tab" data-filter="{{ m }}">{{ m }}</button>
+    {% endfor %}
+  </div>
+  <div class="search" style="width:min(100%,340px)">{{ icon("search") }}<input class="input" id="search" placeholder="Rechercher un support…"></div>
+</div>
+
+<div class="card table-card mt">
+  <table class="data" id="supports-table">
+    <thead><tr><th>Support</th><th>Matière</th><th>Pages</th><th>Phrases</th><th>Extraction</th><th>Ajouté le</th><th>Statut</th><th></th></tr></thead>
+    <tbody>
+    {% for s in supports %}
+      <tr data-matiere="{{ s.matiere }}" data-text="{{ (s.titre ~ ' ' ~ s.fichier)|lower }}">
+        <td><div class="file-cell"><span class="file-ic">PDF</span><div><div class="title">{{ s.titre }}</div><span class="faint">{{ s.fichier }}{% if s.taille_mo %} · {{ s.taille_mo }} Mo{% endif %}{% if s.origine == "importé" %} · importé{% endif %}</span></div></div></td>
+        <td>{{ s.matiere }}</td>
+        <td>{{ s.pages if s.pages is not none else "—" }}</td>
+        <td><b>{{ s.passages }}</b></td>
+        <td class="faint">{% if s.pages is none %}—{% else %}{{ s.pages - s.ocr - s.pages_sans_texte }} texte · {{ s.ocr }} OCR{% if s.pages_sans_texte %} · {{ s.pages_sans_texte }} vides{% endif %}{% endif %}</td>
+        <td class="faint">{{ s.date }}</td>
+        <td>
+          {% if s.statut == "pret" %}<span class="tag ok">{{ icon("check") }} Prêt</span>
+          {% elif s.statut == "erreur" %}<span class="tag ko" title="Moins de 5 phrases exploitables">Trop peu de texte</span>
+          {% else %}<span class="tag wait" title="Pages non extraites : relancer le notebook 01">Non extrait</span>{% endif %}
+        </td>
+        <td>{% if s.statut == "pret" %}<a class="btn ghost sm" href="{{ url_for('generer', support=s.fichier) }}">{{ icon("sparkle") }} Générer</a>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="empty">Aucun support. Importez un PDF ou placez-le dans data/sources.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}<script>QCM.initSupports();</script>{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Générer un QCM{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Générer un <span class="accent swoosh">QCM</span></h1>
+    <p class="lead">Choisissez un support : le générateur du projet (src/qcm_pipeline.py) en tire des questions « texte à trou » à quatre options, puis les fait valider.</p>
+  </div>
+</section>
+
+<form id="generate-form" class="grid side">
+  <div class="card stack">
+    <div class="field">
+      <label for="support">{{ icon("book") }} Support de cours</label>
+      {% if supports %}
+      <select class="input" id="support" name="support" required>
+        {% for s in supports %}
+        <option value="{{ s.fichier }}" data-passages="{{ s.passages }}" {{ "selected" if s.fichier == choisi }}>{{ s.titre }} — {{ s.passages }} phrases</option>
+        {% endfor %}
+      </select>
+      {% else %}
+      <div class="note">{{ icon("info") }} Aucun support prêt. <a href="{{ url_for('supports') }}"><b>Importer un PDF</b></a></div>
+      {% endif %}
+    </div>
+    <div class="grid k2">
+      <div class="field">
+        <label for="nombre">Nombre de questions</label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="Moins">−</button>
+          <input id="nombre" name="nombre" type="number" min="1" max="60" value="10">
+          <button type="button" data-step="1" aria-label="Plus">+</button>
+        </div>
+        <span class="faint">1 à 60. Le générateur peut en produire moins si le support manque de phrases utilisables.</span>
+      </div>
+      <div class="field">
+        <label for="titre">Titre (facultatif)</label>
+        <input class="input" id="titre" name="titre" placeholder="Titre du support par défaut">
+      </div>
+    </div>
+    <div class="grid k2">
+      <div class="field"><label>Type de question</label><div class="fixed-value">Texte à trou, 4 options, 1 bonne réponse</div></div>
+      <div class="field"><label>Langue</label><div class="fixed-value">Français (langue des supports)</div></div>
+    </div>
+    <div class="field">
+      <label>Validation automatique</label>
+      <div class="toggle-row card" style="box-shadow:none">
+        <label class="switch"><input type="checkbox" checked disabled><span></span></label>
+        <div class="text"><b>QA extractif local</b><small>Vérifie que la phrase source étaye une seule option. Toujours actif.</small></div>
+      </div>
+      <div class="toggle-row card" style="box-shadow:none;margin-top:0">
+        <label class="switch"><input type="checkbox" id="gemini" name="gemini" {{ "checked" if gemini_disponible }} {{ "disabled" if not gemini_disponible }}><span></span></label>
+        <div class="text"><b>Validation Gemini</b><small>
+          {% if gemini_disponible %}Enseignant strict : rejette les questions hors contexte, à réponse multiple ou devinables par la forme. Compte ~10 s par lot de 10 questions.
+          {% else %}Indisponible : aucune clé GEMINI_API_KEY configurée (fichier .env ou secret de l’hébergeur).{% endif %}</small></div>
+      </div>
+    </div>
+    <div id="generate-error" class="note" hidden></div>
+    <button class="btn primary lg block" type="submit" {{ "disabled" if not supports }}>{{ icon("sparkle") }} <span>Générer le QCM</span></button>
+  </div>
+
+  <aside class="card stack">
+    <h2 class="section">{{ icon("info") }} Ce qui se passe</h2>
+    <div class="file-cell">{{ badge("file") }}<div><b>Choix des phrases</b><br><span class="faint">Phrases propres du support, réparties sur les pages.</span></div></div>
+    <div class="file-cell">{{ badge("sparkle") }}<div><b>Choix du trou</b><br><span class="faint">Le mot le plus spécifique (TF-IDF) devient la réponse.</span></div></div>
+    <div class="file-cell">{{ badge("layers") }}<div><b>Distracteurs</b><br><span class="faint">Trois mots du même support, de même classe et même forme.</span></div></div>
+    <div class="file-cell">{{ badge("shield") }}<div><b>Validation</b><br><span class="faint">Les questions rejetées restent visibles avec leurs motifs.</span></div></div>
+  </aside>
+</form>
+{% endblock %}
+{% block scripts %}<script>QCM.initGenerate();</script>{% endblock %}

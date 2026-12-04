@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, illustration, statut_tag %}
+{% block title %}Accueil{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1 class="page-title">Générez des <span class="accent swoosh">QCM</span><br>à partir de vos cours</h1>
+    <p class="lead">Importez un support PDF : QCMius en extrait les phrases, fabrique des questions « texte à trou » et les fait contrôler par un validateur local puis par Gemini avant de les proposer à l'entraînement.</p>
+    <div class="row mt">
+      <a class="btn primary lg" href="{{ url_for('supports') }}">{{ icon("upload") }} Importer un support</a>
+      <a class="btn ghost lg" href="{{ url_for('mes_qcm') }}">{{ icon("list") }} Voir mes QCM</a>
+    </div>
+  </div>
+  {{ illustration() }}
+</section>
+
+<section class="features">
+  <div class="feature">{{ badge("sparkle") }}<div><b>Génération automatique</b><span>Un mot-clé du cours devient le trou de la question.</span></div></div>
+  <div class="feature">{{ badge("shield") }}<div><b>Double validation</b><span>QA local puis Gemini : unicité, citation, indices de forme.</span></div></div>
+  <div class="feature">{{ badge("target") }}<div><b>Entraînement</b><span>Quiz chronométré sur les questions retenues.</span></div></div>
+  <div class="feature">{{ badge("chart") }}<div><b>Évaluation</b><span>Résultats réels du projet et suivi de l'évaluation humaine.</span></div></div>
+</section>
+
+<h3 class="center">Comment ça marche ?</h3>
+<section class="steps">
+  <a class="card step" href="{{ url_for('supports') }}">{{ badge("upload") }}<div><b>1. Importez</b><br><span class="muted">un support de cours (PDF)</span></div></a>
+  <span class="arrow">{{ icon("arrow-right") }}</span>
+  <a class="card step" href="{{ url_for('generer') }}">{{ badge("sparkle") }}<div><b>2. Générez</b><br><span class="muted">et validez les questions</span></div></a>
+  <span class="arrow">{{ icon("arrow-right") }}</span>
+  <a class="card step" href="{{ url_for('mes_qcm') }}">{{ badge("target") }}<div><b>3. Entraînez-vous</b><br><span class="muted">et lisez la correction</span></div></a>
+</section>
+
+<section class="grid k2 mt">
+  <div class="card">
+    <div class="row between"><h2 class="section">{{ icon("book") }} Supports disponibles</h2><a class="faint" href="{{ url_for('supports') }}">Tout voir →</a></div>
+    {% set ready = supports|selectattr("statut", "equalto", "pret")|list %}
+    <p class="muted">{{ ready|length }} support{{ "s" if ready|length > 1 }} prêt{{ "s" if ready|length > 1 }} sur {{ supports|length }}, {{ supports|sum(attribute="passages") }} phrases exploitables.</p>
+    {% for s in supports[:4] %}
+    <div class="file-cell" style="margin-top:12px"><span class="file-ic">PDF</span><div><b>{{ s.titre }}</b><br><span class="faint">{{ s.matiere }} · {{ s.passages }} phrases</span></div></div>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <div class="row between"><h2 class="section">{{ icon("list") }} Derniers QCM</h2><a class="faint" href="{{ url_for('mes_qcm') }}">Tout voir ({{ nb_sets }}) →</a></div>
+    {% for s in sets %}
+    <a class="file-cell" style="margin-top:14px" href="{{ url_for('validation', set_id=s.id) }}">
+      {{ badge("list") }}
+      <div style="flex:1"><b>{{ s.titre }}</b><br><span class="faint">{{ s.questions|length }} questions · {{ s.matiere }}</span></div>
+      {{ statut_tag(s.statut) }}
+    </a>
+    {% else %}
+    <div class="empty">{{ icon("sparkle") }}<p>Aucun QCM pour l'instant.</p><a class="btn primary" href="{{ url_for('generer') }}">Générer un QCM</a></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

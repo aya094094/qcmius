@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, cloze, pct %}
+{% block title %}Validation — {{ qcm.titre }}{% endblock %}
+
+{% macro check(label, ok, title="") -%}
+<div class="check" title="{{ title }}">
+  {% if ok is none %}<span class="dot na">–</span>{% elif ok %}<span class="dot ok">{{ icon("check") }}</span>{% else %}<span class="dot ko">{{ icon("x") }}</span>{% endif %}
+  <span>{{ label }}</span>
+</div>
+{%- endmacro %}
+
+{% macro validator_block(name, v, gemini=false) -%}
+<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+  <div class="row between">
+    <b>{{ name }}{% if gemini and v.modele %} <span class="faint">({{ v.modele }})</span>{% endif %}</b>
+    {% if v.accepte %}<span class="tag ok">{{ icon("check") }} Acceptée</span>{% else %}<span class="tag ko">{{ icon("x") }} Rejetée</span>{% endif %}
+  </div>
+  <div class="checks" style="border:0;margin-top:6px;padding-top:6px">
+    {{ check("Répondable", v.repondable, "La question trouve appui dans le support") }}
+    {{ check("Réponse unique", v.unique, "Une seule option est étayée") }}
+    {{ check("Bonne réponse", v.correct, "L'option retenue est la réponse attendue") }}
+    {% if gemini %}{{ check("Sans indice de forme", not v.indice_de_forme, "La réponse ne se devine pas par la grammaire") }}{% endif %}
+  </div>
+  {% if gemini and v.citation %}<div class="explain">{{ icon("info") }}<div><b>Citation de Gemini</b> {% if v.citation_verifiee %}<span class="tag ok">retrouvée dans le support</span>{% else %}<span class="tag ko">introuvable</span>{% endif %}<br><span class="muted">« {{ v.citation }} »</span></div></div>{% endif %}
+  {% if v.motifs %}<div class="row" style="margin-top:10px">{% for m in v.motifs %}<span class="tag ko">{{ m }}</span>{% endfor %}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% block content %}
+{% set total = qcm.questions|length %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Validation <span class="accent swoosh">automatique</span></h1>
+    <p class="lead">{{ qcm.titre }} — relisez chaque question, ses contrôles automatiques et le passage du cours, puis validez, rejetez ou corrigez.</p>
+  </div>
+  <div class="grid k2">
+    <div class="card kpi">{{ badge("check", "green") }}<div><div class="label">Acceptées</div><div class="value">{{ acceptees }} <small>/ {{ total }}</small></div><div class="hint">par les validateurs</div></div></div>
+    <div class="card kpi">{{ badge("x", "red") }}<div><div class="label">Rejetées</div><div class="value">{{ rejetees|length }} <small>/ {{ total }}</small></div><div class="hint">{{ pct(rejetees|length / total) }} de rejet</div></div></div>
+  </div>
+</section>
+
+<div class="bar-row card" style="padding:16px 22px">
+  <b>Question {{ index }} / {{ total }}</b>
+  <div class="progress"><span style="width:{{ (100 * index / total)|round(1) }}%"></span></div>
+  <div class="pager">
+    {% if index > 1 %}<a href="?q={{ index - 1 }}" title="Précédente">{{ icon("arrow-left") }}</a>{% endif %}
+    <select class="input" id="jump" style="width:auto;padding:8px 12px" aria-label="Aller à la question">
+      {% for q in qcm.questions %}<option value="{{ loop.index }}" {{ "selected" if loop.index == index }}>{{ loop.index }}{{ " ✕" if not auto_accepted(q) }}{{ " ✓" if q.decision == "valide" }}</option>{% endfor %}
+    </select>
+    {% if index < total %}<a href="?q={{ index + 1 }}" title="Suivante">{{ icon("arrow-right") }}</a>{% endif %}
+  </div>
+  <a class="btn primary" href="{{ url_for('entrainement', set_id=qcm.id) }}">{{ icon("target") }} S'entraîner</a>
+</div>
+
+<section class="grid side mt" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+  <div class="card" id="question-card" data-set="{{ qcm.id }}" data-question="{{ question.id }}">
+    <div class="row between">
+      <span class="pill">{{ icon("book") }} {{ pretty_title(question.support) }} · p. {{ question.page }}</span>
+      <span>
+        {% if question.decision == "valide" %}<span class="tag ok">Validée à la main</span>
+        {% elif question.decision == "rejete" %}<span class="tag ko">Rejetée à la main</span>
+        {% else %}<span class="tag wait">Non relue</span>{% endif %}
+        {% if question.modifiee %}<span class="tag warn">Modifiée</span>{% endif %}
+      </span>
+    </div>
+    <p class="question-title">{{ cloze(question.question) }}</p>
+    {% for opt in question.options %}
+    <div class="option {{ 'correct' if loop.index0 == question.correct_index }}" style="cursor:default">
+      <span class="letter">{{ "ABCD"[loop.index0] }}</span><span>{{ opt }}</span>
+      {% if loop.index0 == question.correct_index %}<span class="mark tag ok">{{ icon("check") }} Réponse attendue</span>
+      {% elif question.gemini and loop.index0 in question.gemini.options_defendables %}<span class="mark tag warn">Défendable selon Gemini</span>{% endif %}
+    </div>
+    {% endfor %}
+
+    {% if question.local %}{{ validator_block("QA extractif local", question.local) }}{% endif %}
+    {% if question.gemini %}{{ validator_block("Gemini", question.gemini, true) }}{% endif %}
+
+    <div class="row mt">
+      <button class="btn success" data-decision="valide">{{ icon("check") }} Valider</button>
+      <button class="btn danger" data-decision="rejete">{{ icon("x") }} Rejeter</button>
+      <button class="btn ghost" id="edit-toggle">{{ icon("edit") }} Modifier</button>
+      {% if question.decision %}<button class="btn ghost" data-decision="">{{ icon("rotate") }} Annuler ma décision</button>{% endif %}
+    </div>
+
+    <form class="edit-box" id="edit-box">
+      <div class="field"><label for="edit-question">Question (gardez le trou _____)</label><textarea class="input" id="edit-question" rows="3">{{ question.question }}</textarea></div>
+      {% for opt in question.options %}
+      <label class="option" style="margin:0"><input type="radio" name="correct" value="{{ loop.index0 }}" {{ "checked" if loop.index0 == question.correct_index }} title="Bonne réponse"><span class="letter">{{ "ABCD"[loop.index0] }}</span><input class="input" name="option" value="{{ opt }}"></label>
+      {% endfor %}
+      <div class="row"><button class="btn primary" type="submit">Enregistrer</button><span class="faint">Une question modifiée garde les contrôles calculés sur la version d'origine.</span></div>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2 class="section">{{ icon("file") }} Passage du cours (page {{ question.page }})</h2>
+      <p class="faint">Contexte transmis à Gemini ; la phrase source est surlignée.</p>
+      <div class="context">
+        {% for line in contexte %}<p>{% if line.source %}<mark>{{ line.texte }}</mark>{% else %}{{ line.texte }}{% endif %}</p>{% else %}<p class="faint">Passage introuvable dans les données extraites.</p>{% endfor %}
+      </div>
+    </div>
+    <div class="card">
+      <h2 class="section">{{ icon("x") }} Questions rejetées ({{ rejetees|length }})</h2>
+      <div style="max-height:320px;overflow:auto;margin-top:10px">
+      {% for n, q in rejetees %}
+        {% set motifs = ((q.local.motifs if q.local else []) + (q.gemini.motifs if q.gemini else []))|unique|list %}
+        <a class="row" href="?q={{ n }}" style="padding:10px 0;border-top:1px solid var(--line);flex-wrap:nowrap">
+          <span class="num">{{ n }}</span>
+          <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" class="muted">{{ q.reponse }} — {{ pretty_title(q.support) }}</span>
+          <span class="tag ko">{{ motifs[0] if motifs else "Rejetée" }}</span>
+        </a>
+      {% else %}
+        <p class="faint">Aucune question rejetée.</p>
+      {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script>QCM.initValidation();</script>{% endblock %}

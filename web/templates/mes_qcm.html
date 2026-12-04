@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, badge, statut_tag %}
+{% block title %}Mes QCM{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <h1 class="page-title">Mes <span class="accent swoosh">QCM</span></h1>
+    <p class="lead">Les QCM générés ici et le corpus du projet (120 questions des notebooks 02–03, avec les décisions du QA local et de Gemini).</p>
+  </div>
+  <div class="row" style="justify-content:flex-end"><a class="btn primary lg" href="{{ url_for('generer') }}">{{ icon("sparkle") }} Générer un QCM</a></div>
+</section>
+
+<div class="row between">
+  <div class="tabs" id="filter-tabs">
+    <button class="tab active" data-filter="all">Tous ({{ sets|length }})</button>
+    <button class="tab" data-filter="favori">{{ icon("star") }} Favoris</button>
+    <button class="tab" data-filter="valide">Validés</button>
+    <button class="tab" data-filter="brouillon">À relire</button>
+  </div>
+  <div class="search" style="width:min(100%,340px)">{{ icon("search") }}<input class="input" id="search" placeholder="Rechercher un QCM…"></div>
+</div>
+
+<div class="card table-card mt">
+  <table class="data" id="sets-table">
+    <thead><tr><th></th><th>QCM</th><th>Matière</th><th>Questions retenues</th><th>Validation</th><th>Entraînements</th><th>Statut</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for s in sets %}
+      {% set ns = namespace(kept=0, decided=0) %}
+      {% for q in s.questions %}{% if is_kept(q) %}{% set ns.kept = ns.kept + 1 %}{% endif %}{% if q.decision %}{% set ns.decided = ns.decided + 1 %}{% endif %}{% endfor %}
+      <tr data-id="{{ s.id }}" data-statut="{{ s.statut }}" data-favori="{{ 'oui' if s.favori else 'non' }}" data-text="{{ (s.titre ~ ' ' ~ s.matiere)|lower }}">
+        <td><button class="star {{ 'on' if s.favori }}" data-action="favori" title="Favori">{{ icon("star") }}</button></td>
+        <td><a href="{{ url_for('validation', set_id=s.id) }}"><div class="title">{{ s.titre }}</div></a>
+          <span class="faint">{{ s.cree_le[:10] }} · {{ s.supports|length }} support{{ "s" if s.supports|length > 1 }}{% if s.origine == "projet" %} · corpus du projet{% endif %}</span></td>
+        <td>{{ s.matiere }}</td>
+        <td><b>{{ ns.kept }}</b> / {{ s.questions|length }}<br><span class="faint">{{ ns.decided }} relue{{ "s" if ns.decided > 1 }} à la main</span></td>
+        <td><span class="tag">Local</span>{% if s.validation.gemini %} <span class="tag" title="{{ s.validation.modele_gemini }}">Gemini</span>{% endif %}</td>
+        <td>{% set t = s.tentatives %}{% if t %}{{ t|length }} · dernier {{ t[-1].score }}/{{ t[-1].total }}{% else %}<span class="faint">—</span>{% endif %}</td>
+        <td>{{ statut_tag(s.statut) }}</td>
+        <td><div class="actions">
+          <a class="icon-btn" href="{{ url_for('validation', set_id=s.id) }}" title="Valider">{{ icon("shield") }}</a>
+          <a class="icon-btn" href="{{ url_for('entrainement', set_id=s.id) }}" title="S'entraîner">{{ icon("target") }}</a>
+          <a class="icon-btn" href="{{ url_for('imprimer', set_id=s.id) }}" target="_blank" title="Imprimer / PDF">{{ icon("printer") }}</a>
+          <button class="icon-btn" data-action="dupliquer" title="Dupliquer">{{ icon("copy") }}</button>
+          <button class="icon-btn danger" data-action="supprimer" title="Supprimer">{{ icon("trash") }}</button>
+        </div></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="empty">{{ icon("sparkle") }}<p>Aucun QCM.</p><a class="btn primary" href="{{ url_for('generer') }}">Générer un QCM</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}<script>QCM.initSets();</script>{% endblock %}
